@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quiz Arena – Boss Battle Quiz</title>
+<meta name="description" content="Quiz Arena: answer web-development questions to defeat the boss. Timer, combos, lifelines, score and a downloadable result card.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+:root{--amber:#ffb703;--pink:#ff4d6d;--mint:#2ee6a6;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.18)}
+body{min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:linear-gradient(135deg,#120c26,#2a1250,#0f2447);background-size:300% 300%;animation:bg 18s ease infinite;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@keyframes bg{50%{background-position:100% 50%}}
+.app{max-width:720px;margin:auto;padding:18px 16px 40px}
+h1{font-size:clamp(2.2rem,9vw,3.4rem);letter-spacing:2px;line-height:1.05;background:linear-gradient(90deg,var(--amber),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;backdrop-filter:blur(10px);margin-top:16px}
+.muted{color:rgba(255,255,255,.7)}
+input[type=text]{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:#fff;font:inherit;margin:8px 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.chip{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:#fff;font:inherit;cursor:pointer}
+.chip.on{background:var(--amber);color:#1a1033;border-color:var(--amber);font-weight:700}
+.btn{padding:13px 24px;border-radius:14px;border:0;font:inherit;font-weight:700;cursor:pointer;color:#1a1033;background:linear-gradient(90deg,var(--amber),#ff8a3d);transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:#fff;border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:8px;flex-wrap:wrap}
+.combo{color:var(--amber);min-width:90px;text-align:right}
+.boss{position:relative;text-align:center;padding:6px 0 2px}
+.face{font-size:4.2rem;display:inline-block;transition:filter .3s}
+.face.hit{animation:shake .45s;filter:brightness(2) drop-shadow(0 0 14px var(--pink))}
+.top.hit{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.hpbar,.tbar{height:10px;border-radius:10px;background:rgba(255,255,255,.15);overflow:hidden}
+.hpbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--pink),#ff8a3d);transition:width .6s}
+.tbar i{display:block;height:100%;width:100%;background:var(--mint);transition:width .1s linear,background .3s}
+.pop{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-weight:800;font-size:1.5rem;color:var(--mint);animation:pop 1s forwards;pointer-events:none}
+@keyframes pop{to{top:-30px;opacity:0}}
+.meta{display:flex;justify-content:space-between;font-size:.85rem;margin:14px 0 6px}
+#qtext{font-size:clamp(1.1rem,4.5vw,1.45rem);font-weight:600;margin:16px 0}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:inherit;cursor:pointer;transition:.2s}
+.opt b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.14);font-size:.85rem}
+.opt:hover:not(:disabled){background:rgba(255,255,255,.16);transform:translateX(4px)}
+.opt:disabled{cursor:default;color:#fff}
+.opt.ok{background:rgba(46,230,166,.25);border-color:var(--mint)}
+.opt.bad{background:rgba(255,77,109,.28);border-color:var(--pink)}
+.opt.gone{opacity:.25}
+.life{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.fb{margin-top:16px;padding:14px;border-radius:14px;background:rgba(0,0,0,.3);border-left:4px solid var(--amber)}
+.fb .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.score{font-size:clamp(3rem,14vw,5rem);font-weight:800;color:var(--amber);line-height:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}
+.stat{background:rgba(0,0,0,.25);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:1.4rem}
+.cat{margin:10px 0}
+.cat .bar{height:8px;border-radius:8px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
+.cat .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--mint),var(--amber))}
+details{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 14px;margin:8px 0}
+summary{cursor:pointer}
+details p{margin-top:8px;font-size:.92rem}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media (prefers-reduced-motion:reduce){body{animation:none}.face.hit,.top.hit,.pop{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- START -->
+<section id="s-start">
+ <p class="muted" style="margin-top:12px">⚔️ The Web-Dev Boss Battle</p>
+ <h1>QUIZ<br>ARENA</h1>
+ <div class="card">
+  <label for="name">Your hero name</label>
+  <input type="text" id="name" maxlength="16" placeholder="Enter your name">
+  <div>Choose your battlefield</div>
+  <div class="chips" id="chips">
+   <button class="chip on" data-t="All">🌐 Mixed</button>
+   <button class="chip" data-t="HTML">HTML</button>
+   <button class="chip" data-t="CSS">CSS</button>
+   <button class="chip" data-t="JavaScript">JavaScript</button>
+   <button class="chip" data-t="Web">Web &amp; Git</button>
+  </div>
+  <p class="muted" style="font-size:.9rem;margin-bottom:16px">Each correct answer hits the boss. You have 3 hearts and 20 seconds per question. Build combos for bonus points. Use keys 1-4 to answer.</p>
+  <button class="btn" id="go">Start Battle ▶</button>
+  <p class="muted" id="best" style="margin-top:14px;font-size:.9rem"></p>
+ </div>
+</section>
+
+<!-- QUIZ -->
+<section id="s-quiz" hidden>
+ <div class="top"><span id="hearts"></span><span id="score">Score 0</span><span class="combo" id="combo"></span></div>
+ <div class="card" style="margin-top:12px">
+  <div class="boss"><span class="face" id="face">👾</span></div>
+  <div class="hpbar"><i id="hp"></i></div>
+  <div class="meta"><span id="prog"></span><span id="cat"></span></div>
+  <div class="tbar"><i id="tm"></i></div>
+  <div id="qtext"></div>
+  <div class="opts" id="opts"></div>
+  <div class="life">
+   <button class="btn ghost" id="l5050">✂️ 50/50</button>
+   <button class="btn ghost" id="lTime">⏱ +10s</button>
+  </div>
+  <div class="fb" id="fb" hidden>
+   <div id="fbt"></div>
+   <div class="row"><span class="muted" id="fbp"></span><button class="btn" id="next">Next ▶</button></div>
+  </div>
+ </div>
+</section>
+
+<!-- RESULT -->
+<section id="s-res" hidden>
+ <div class="card" style="text-align:center">
+  <div class="muted" id="outcome"></div>
+  <h1 id="rank" style="font-size:clamp(1.8rem,7vw,2.6rem);margin:6px 0 14px"></h1>
+  <div class="score" id="rscore"></div>
+  <div class="muted">points</div>
+  <div class="grid" id="stats"></div>
+ </div>
+ <div class="card"><b>Skill breakdown</b><div id="cats"></div></div>
+ <div class="card"><b>Answer review</b><div id="review" style="margin-top:8px"></div></div>
+ <div class="actions">
+  <button class="btn" id="again">Play again 🔁</button>
+  <button class="btn ghost" id="menu">Change topic</button>
+  <button class="btn ghost" id="dl">Download result card ⬇</button>
+ </div>
+</section>
+
+</div>
+
+<script>
+/* ===== QUESTION DATABASE ===== */
+const POOL=[
+ {c:'HTML',q:'Which tag creates the largest heading?',o:['<h1>','<h6>','<head>','<heading>'],a:0,w:'<h1> is the top-level heading; <h6> is the smallest.'},
+ {c:'HTML',q:'Which attribute describes an image for screen readers?',o:['title','alt','src','name'],a:1,w:'The alt attribute gives text for screen readers and shows if the image fails to load.'},
+ {c:'HTML',q:'Which semantic element should hold the main navigation links?',o:['<div>','<section>','<nav>','<aside>'],a:2,w:'<nav> marks a block of navigation links.'},
+ {c:'HTML',q:'What is <meta name="viewport"> mainly used for?',o:['Adding SEO keywords','Linking a stylesheet','Setting the page title','Scaling the page correctly on mobile'],a:3,w:'It tells mobile browsers how to size the page, which is essential for responsive design.'},
+ {c:'HTML',q:'Which input type checks for an email format?',o:['type="email"','type="mail"','type="text"','type="at"'],a:0,w:'type="email" gives built-in validation and a better mobile keyboard.'},
+ {c:'CSS',q:'Which declaration turns an element into a flex container?',o:['position: flex','display: flex','flex: container','align: flex'],a:1,w:'display: flex enables the flexbox layout model.'},
+ {c:'CSS',q:'What does box-sizing: border-box do?',o:['Adds a border to every box','Removes all margins','Includes padding and border inside the width','Makes boxes square'],a:2,w:'Width and height then include padding and border, which makes layouts easier to predict.'},
+ {c:'CSS',q:'Which unit is relative to the root element’s font size?',o:['em','px','vh','rem'],a:3,w:'rem is relative to the root (html) font size.'},
+ {c:'CSS',q:'Which feature applies styles only at certain screen sizes?',o:['Media queries','Pseudo-elements','Keyframes','Variables'],a:0,w:'@media rules are the foundation of responsive design.'},
+ {c:'CSS',q:'z-index only works on elements that are…',o:['Floated','Positioned (or flex/grid items)','Inline','Hidden'],a:1,w:'z-index needs a positioned element or a flex/grid item.'},
+ {c:'JavaScript',q:'What does typeof null return?',o:['"null"','"undefined"','"object"','"number"'],a:2,w:'It is a famous historical quirk: typeof null is "object".'},
+ {c:'JavaScript',q:'Which array method adds an item to the end?',o:['shift()','unshift()','pop()','push()'],a:3,w:'push() appends; pop() removes from the end.'},
+ {c:'JavaScript',q:'What does === check?',o:['Value and type','Value only','Type only','Memory address'],a:0,w:'Strict equality compares both value and type with no coercion.'},
+ {c:'JavaScript',q:'Which browser API is used to request data from a server?',o:['getData()','fetch()','request.get()','load()'],a:1,w:'fetch() returns a Promise for the response.'},
+ {c:'JavaScript',q:'What happens if you reassign a const variable?',o:['It updates','It becomes undefined','It throws a TypeError','It is ignored silently'],a:2,w:'const bindings cannot be reassigned and will throw an error.'},
+ {c:'JavaScript',q:'What does [1,2,3].map(x => x * 2) return?',o:['[2,4,6]','[1,2,3]','6','[1,4,9]'],a:0,w:'map() returns a new array with each item transformed.'},
+ {c:'JavaScript',q:'Which event fires when the HTML is fully parsed?',o:['onload','click','DOMContentLoaded','resize'],a:2,w:'DOMContentLoaded fires once the DOM is ready, before images finish loading.'},
+ {c:'Web',q:'What does HTTP status 404 mean?',o:['Server error','Not Found','Unauthorized','OK'],a:1,w:'404 means the server could not find the requested resource.'},
+ {c:'Web',q:'What does JSON stand for?',o:['Java Source Object Network','JavaScript Online Notation','JavaScript Object Notation','Joined Script Object Node'],a:2,w:'JSON is a lightweight text format for data exchange.'},
+ {c:'Web',q:'Which Git command uploads your commits to a remote repository?',o:['git push','git pull','git clone','git init'],a:0,w:'git push sends local commits to the remote, such as GitHub.'}
+];
+const T=20,MAXH=3;
+let topic='All',Q=[],idx=0,score=0,streak=0,bestStreak=0,hearts=MAXH,ok=0,ans=[],left=T,timer=null,locked=false,used5=false,usedT=false,name='Player',R=null;
+
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function scr(id){['s-start','s-quiz','s-res'].forEach(x=>$('#'+x).hidden=x!==id);window.scrollTo(0,0)}
+const bestKey=()=>'qa_best_'+topic;
+function getBest(){try{return +localStorage.getItem(bestKey())||0}catch(e){return 0}}
+function setBest(v){try{localStorage.setItem(bestKey(),v)}catch(e){}}
+function showBest(){const b=getBest();$('#best').textContent=b?'🏆 Your best in this topic: '+b+' points':''}
+
+/* ===== START ===== */
+$('#chips').addEventListener('click',e=>{
+ const b=e.target.closest('.chip');if(!b)return;
+ document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+ b.classList.add('on');topic=b.dataset.t;showBest();
+});
+$('#go').onclick=start;
+$('#name').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+
+function start(){
+ name=$('#name').value.trim()||'Player';
+ const src=topic==='All'?shuffle(POOL).slice(0,10):shuffle(POOL.filter(q=>q.c===topic));
+ Q=src.map(q=>{
+  const o=shuffle(q.o.map((t,i)=>({t,c:i===q.a})));
+  return {q:q.q,c:q.c,w:q.w,o:o.map(x=>x.t),a:o.findIndex(x=>x.c)};
+ });
+ idx=0;score=0;streak=0;bestStreak=0;hearts=MAXH;ok=0;ans=[];used5=false;usedT=false;
+ scr('s-quiz');renderQ();
+}
+
+/* ===== QUIZ ===== */
+function hud(){
+ $('#hearts').textContent='❤️'.repeat(hearts)+'🖤'.repeat(MAXH-hearts);
+ $('#score').textContent='Score '+score;
+ $('#combo').textContent=streak>=2?'🔥 x'+streak+' combo':'';
+ $('#hp').style.width=(100-ok/Q.length*100)+'%';
+}
+function renderQ(){
+ const q=Q[idx];locked=false;left=T;
+ $('#prog').textContent='Question '+(idx+1)+' / '+Q.length;
+ $('#cat').textContent=q.c;
+ $('#qtext').textContent=q.q;
+ $('#opts').innerHTML='';
+ q.o.forEach((t,i)=>{
+  const b=document.createElement('button');b.className='opt';b.dataset.i=i;
+  b.innerHTML='<b>'+(i+1)+'</b><span></span>';b.querySelector('span').textContent=t;
+  $('#opts').append(b);
+ });
+ $('#fb').hidden=true;
+ $('#l5050').disabled=used5;$('#lTime').disabled=usedT;
+ hud();tick();
+ clearInterval(timer);
+ timer=setInterval(()=>{
+  left=Math.max(0,left-.1);tick();
+  if(left<=0){clearInterval(timer);answer(-1)}
+ },100);
+}
+function tick(){
+ const p=Math.min(100,left/T*100),el=$('#tm');
+ el.style.width=p+'%';el.style.background=left<6?'var(--pink)':left<12?'var(--amber)':'var(--mint)';
+}
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b&&!b.disabled)answer(+b.dataset.i)});
+document.addEventListener('keydown',e=>{
+ if($('#s-quiz').hidden)return;
+ if(!locked&&/^[1-4]$/.test(e.key)){const b=document.querySelector('.opt[data-i="'+(+e.key-1)+'"]');if(b&&!b.disabled)answer(+e.key-1)}
+ else if(locked&&e.key==='Enter')next();
+});
+
+function answer(i){
+ if(locked)return;locked=true;clearInterval(timer);
+ const q=Q[idx],right=i===q.a,spent=Math.max(.5,T-left);
+ let pts=0;
+ if(right){
+  streak++;bestStreak=Math.max(bestStreak,streak);ok++;
+  pts=100+Math.ceil(left)*5+Math.min(streak-1,5)*20;score+=pts;
+  hitAnim('#face');pop('+'+pts);
+ }else{
+  streak=0;hearts--;
+  hitAnim('.top');
+ }
+ ans.push({q,pick:i,ok:right,pts,spent});
+ document.querySelectorAll('.opt').forEach(b=>{
+  const n=+b.dataset.i;b.disabled=true;
+  if(n===q.a)b.classList.add('ok');
+  else if(n===i)b.classList.add('bad');
+ });
+ $('#l5050').disabled=true;$('#lTime').disabled=true;
+ $('#fbt').innerHTML=(right?'✅ <b>Direct hit!</b> ':i<0?'⏰ <b>Time’s up!</b> ':'❌ <b>Ouch!</b> ')+esc(q.w);
+ $('#fbp').textContent=right?'+'+pts+' points':hearts>0?'You lost a heart':'No hearts left';
+ $('#next').textContent=(idx+1>=Q.length||hearts<=0)?'See result 🏁':'Next ▶';
+ $('#fb').hidden=false;hud();
+ $('#next').focus({preventScroll:true});
+}
+function hitAnim(sel){
+ const el=document.querySelector(sel);if(!el)return;
+ el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit');
+ setTimeout(()=>el.classList.remove('hit'),500);
+}
+function pop(t){
+ const s=document.createElement('span');s.className='pop';s.textContent=t;
+ document.querySelector('.boss').append(s);setTimeout(()=>s.remove(),1000);
+}
+$('#l5050').onclick=()=>{
+ if(locked||used5)return;used5=true;$('#l5050').disabled=true;
+ const q=Q[idx],wrong=shuffle([...Array(q.o.length).keys()].filter(i=>i!==q.a)).slice(0,2);
+ wrong.forEach(i=>{const b=document.querySelector('.opt[data-i="'+i+'"]');b.disabled=true;b.classList.add('gone')});
+};
+$('#lTime').onclick=()=>{
+ if(locked||usedT)return;usedT=true;$('#lTime').disabled=true;left=Math.min(30,left+10);tick();
+};
+$('#next').onclick=next;
+function next(){
+ if(!locked)return;
+ locked=false;
+ idx++;
+ if(idx>=Q.length||hearts<=0)finish();else renderQ();
+}
+
+/* ===== RESULT ===== */
+function finish(){
+ clearInterval(timer);
+ const n=Q.length,acc=Math.round(ok/n*100),over=hearts<=0;
+ const rank=acc>=90?'🧙 Code Wizard':acc>=70?'🦸 Full-Stack Hero':acc>=40?'🛠️ Junior Dev':'🐣 Script Kiddie';
+ const outcome=over?'💀 You were defeated':ok>=Math.ceil(n*.6)?'🏆 Boss defeated!':'👾 The boss survived';
+ const avg=ans.length?(ans.reduce((s,a)=>s+a.spent,0)/ans.length).toFixed(1):'0.0';
+ const prev=getBest(),isBest=score>prev;if(isBest)setBest(score);
+ R={name,rank,score,acc,ok,n,outcome,topic};
+ $('#outcome').textContent=name+' · '+outcome;
+ $('#rank').textContent=rank;
+ $('#rscore').textContent=score;
+ $('#stats').innerHTML=[['Correct',ok+' / '+n],['Accuracy',acc+'%'],['Best combo','x'+bestStreak],['Avg time',avg+'s'],['Best score',Math.max(prev,score)+(isBest?' 🆕':'')]]
+  .map(x=>'<div class="stat"><small class="muted">'+x[0]+'</small><b>'+x[1]+'</b></div>').join('');
+ const cats={};
+ Q.forEach(q=>{cats[q.c]=cats[q.c]||{t:0,c:0};cats[q.c].t++});
+ ans.forEach(a=>{if(a.ok)cats[a.q.c].c++});
+ $('#cats').innerHTML=Object.keys(cats).map(k=>{
+  const p=Math.round(cats[k].c/cats[k].t*100);
+  return '<div class="cat"><div style="display:flex;justify-content:space-between"><span>'+esc(k)+'</span><span>'+cats[k].c+'/'+cats[k].t+'</span></div><div class="bar"><i style="width:'+p+'%"></i></div></div>';
+ }).join('');
+ $('#review').innerHTML=ans.map((a,i)=>{
+  const q=a.q,your=a.pick<0?'No answer (time up)':esc(q.o[a.pick]);
+  return '<details><summary>'+(a.ok?'✅':'❌')+' Q'+(i+1)+'. '+esc(q.q)+'</summary><p>Your answer: '+your+'</p><p>Correct: '+esc(q.o[q.a])+'</p><p class="muted">'+esc(q.w)+'</p></details>';
+ }).join('')+(ans.length<n?'<p class="muted" style="margin-top:8px">'+(n-ans.length)+' question(s) were not reached.</p>':'');
+ showBest();scr('s-res');
+}
+$('#again').onclick=start;
+$('#menu').onclick=()=>{showBest();scr('s-start')};
+
+/* ===== RESULT CARD (PNG) ===== */
+$('#dl').onclick=()=>{
+ if(!R)return;
+ const c=document.createElement('canvas');c.width=900;c.height=500;
+ const x=c.getContext('2d');
+ const g=x.createLinearGradient(0,0,900,500);g.addColorStop(0,'#120c26');g.addColorStop(.6,'#2a1250');g.addColorStop(1,'#0f2447');
+ x.fillStyle=g;x.fillRect(0,0,900,500);
+ x.strokeStyle='#ffb703';x.lineWidth=4;x.strokeRect(20,20,860,460);
+ x.textAlign='center';x.fillStyle='#fff';
+ x.font='bold 30px sans-serif';x.fillText('QUIZ ARENA',450,80);
+ x.font='26px sans-serif';x.fillStyle='rgba(255,255,255,.8)';x.fillText(R.name+' · '+(R.topic==='All'?'Mixed':R.topic),450,125);
+ x.font='bold 44px sans-serif';x.fillStyle='#ffb703';x.fillText(R.rank,450,205);
+ x.font='bold 120px sans-serif';x.fillStyle='#fff';x.fillText(String(R.score),450,330);
+ x.font='26px sans-serif';x.fillStyle='rgba(255,255,255,.8)';x.fillText('points',450,368);
+ x.font='bold 28px sans-serif';x.fillStyle='#2ee6a6';x.fillText(R.ok+'/'+R.n+' correct · '+R.acc+'% accuracy',450,425);
+ x.font='20px sans-serif';x.fillStyle='rgba(255,255,255,.6)';x.fillText(new Date().toLocaleDateString(),450,458);
+ c.toBlob(b=>{
+  if(!b)return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='quiz-arena-result.png';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ });
+};
+
+showBest();
+</script>
+</body>
+</html>
